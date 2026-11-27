@@ -476,7 +476,7 @@ static int read_rxbuf(struct WIZnetSocket *socket, uint8_t *buffer, const uint16
                 received_size = ((received[0] << 8) | (received[1]));
 
                 ms_since_boot(&current_time);
-        } while (!received_size && current_time - time_begin < 100); //manual timeout, 100ms. Usually for UDP.
+        } while (!received_size && current_time - time_begin < 500); //manual timeout, 100ms. Usually for UDP.
 
         uint16_t read_length;
         if (received_size > length) {

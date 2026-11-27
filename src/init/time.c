@@ -38,6 +38,7 @@ void set_current_time(void) {
 
         uint8_t buffer1[56];
         uint8_t buffer2[56];
+        int i = 0;
 retry:
         buffer1[0] = 0x23;
         buffer2[0] = 0x23;
@@ -59,7 +60,13 @@ retry:
         }
 
         if (timestamp2 - timestamp1 > 1) { //TODO: add timeout
-                goto retry;
+                i += 1;
+                if (i < 10) {
+                        goto retry;
+                }
+                if (i >= 10) {
+                        timestamp1 = NTP_UNIX_EPOCH_DIFF;
+                }
         }
 
         unix_time = timestamp1 - NTP_UNIX_EPOCH_DIFF;

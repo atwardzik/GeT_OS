@@ -30,7 +30,7 @@ constexpr int cpio_header_len = sizeof(struct cpio_newc_header);
 int load_initramfs(void) {
         printf("\x1b[96;49m[!] Unpacking initramfs\x1b[0m\n");
 
-        const int fd = open("/mnt/disk0/initrfs.cio", O_RDONLY, 0);
+        const int fd = open("/mnt/disk1/initrfs.cio", O_RDONLY, 0);
         if (fd < 0) {
                 return ENOENT;
         }

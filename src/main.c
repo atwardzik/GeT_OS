@@ -76,6 +76,7 @@ int main(void) {
         res = setup_tty_chrfile(tty->inode);
         printk_status_finish(res);
 
+
         struct HardDriveOperations *sd_op = init_sd_card();
         struct Dentry mnt = {.name = "mnt"};
         root->inode->i_op->lookup(root->inode, &mnt, 0);
