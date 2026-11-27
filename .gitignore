@@ -10,3 +10,4 @@ bin/
 *.uf2
 *.cio
 *.cpio
+sdcard.img
