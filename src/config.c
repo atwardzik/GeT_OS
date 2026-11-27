@@ -90,7 +90,7 @@ int load_kernel_config(struct VFS_Inode *parent) {
                 return -1;
         }
 
-        int size = config_file.inode->i_size;
+        const int size = config_file.inode->i_size;
         if (size == 0) {
                 return -1;
         }
@@ -116,5 +116,6 @@ int load_kernel_config(struct VFS_Inode *parent) {
         }
 
         kfree(config_file.inode);
+        kfree(buf);
         return 0;
 }
