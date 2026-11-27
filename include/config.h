@@ -28,9 +28,9 @@ typedef struct {
         struct {
                 bool enabled;
 
-                uint8_t ip[4];
-                uint8_t gateway[4];
-                uint8_t subnet_mask[4];
+                struct in_addr ip;
+                struct in_addr gateway;
+                struct in_addr netmask;
         } network;
 
         struct {
@@ -42,8 +42,8 @@ typedef struct {
         } debug;
 } runtime_config_t;
 
-extern const runtime_config_t *const kconf;
+extern runtime_config_t *const kconf;
 
-int load_kernel_config(const struct VFS_Inode *inode);
+int load_kernel_config(struct VFS_Inode *inode);
 
 #endif //OS_CONFIG_H

@@ -10,6 +10,7 @@
 #include "socket.h"
 #include "tty.h"
 #include "drivers/ethernet.h"
+#include "config.h"
 
 static constexpr size_t MAX_INTERFACES_COUNT = 1;
 
@@ -54,66 +55,27 @@ int str2mac(const char *src_mac, char *buf) {
         return 0;
 }
 
-int str2ip(const char *src_ip, char *buf) {
-        if (!src_ip || !buf) {
-                return -EINVAL;
-        }
-        if (strlen(src_ip) > 15) {
-                return -EINVAL;
-        }
-
-        char ip[18];
-        strcpy(ip, src_ip);
-
-        const char *byte = strtok(ip, ".");
-        int i = 0;
-        while (i < 4) {
-                if (strlen(byte) > 3) {
-                        return -EINVAL;
-                }
-                const unsigned int octet = strtoul(byte, nullptr, 10);
-                if (octet > 255) {
-                        return -EINVAL;
-                }
-
-                buf[i] = octet;
-
-                byte = strtok(nullptr, ".");
-                i += 1;
-        }
-
-        return 0;
-}
-
 //TODO: make it ioctl
-static int setup_network_information(
-        struct NetworkInterface *interface, const char *ip_address, const char *mac_address, const char *gateway,
-        const char *subnet_mask
-) {
+static int setup_network_information(struct NetworkInterface *interface, const char *mac_address) {
         char mac[6];
         if (str2mac(mac_address, mac) == 0) {
                 memcpy(interface->mac, mac, sizeof(mac));
         }
 
-        char gw[4];
-        if (str2ip(gateway, gw) == 0) {
-                memcpy(interface->gateway, gw, sizeof(gw));
-        }
+        memcpy(interface->gateway, &kconf->network.gateway, 4);
 
-        char sub[4];
-        if (str2ip(subnet_mask, sub) == 0) {
-                memcpy(interface->subnet_mask, sub, sizeof(sub));
-        }
+        memcpy(interface->subnet_mask, &kconf->network.netmask, 4);
 
-        char ip[4];
-        if (str2ip(ip_address, ip) == 0) {
-                memcpy(interface->ip, ip, sizeof(ip));
-        }
+        memcpy(interface->ip, &kconf->network.ip, 4);
 
         return interface->setup_network_information(interface);
 }
 
 int init_network(void) {
+        if (!kconf->network.enabled) {
+                return -ENETDOWN;
+        }
+
         struct NetworkInterface **interfaces = kmalloc(MAX_INTERFACES_COUNT * sizeof(*interfaces));
         if (!interfaces) {
                 return -ENOMEM;
@@ -138,19 +100,17 @@ int init_network(void) {
 
         printk_status_init("Setting up network adapter");
         // TODO: dhcp protocol
-        const char *ip_addr = "192.168.2.1";
         const char *mac_addr = "de:ad:01:10:be:ef";
-        const int res = setup_network_information(eth0,
-                                                  ip_addr,
-                                                  mac_addr,
-                                                  "192.168.1.1",
-                                                  "255.255.255.0"
-        );
+        const int res = setup_network_information(eth0, mac_addr);
 
 
         network_manager.interfaces = interfaces;
         printk_status_finish(res);
-        printk_status_info("Network adapter set up to: 192.168.2.1 de:ad:01:10:be:ef");
+        const auto c = (unsigned char *) &kconf->network.ip.s_addr;
+        char buf[80] = {};
+        snprintf(buf, 80, "Network adapter set up to: %i.%i.%i.%i de:ad:01:10:be:ef",
+                 (int) c[0], (int) c[1], (int) c[2], (int) c[3]);
+        printk_status_info(buf);
 
         return 0;
 }

@@ -1,3 +1,4 @@
+#include "config.h"
 #include "pin_config.h"
 #include "tty.h"
 #include "drivers/gpio.h"
@@ -89,6 +90,10 @@ int main(void) {
 
                 kfree(partition_table);
         }
+
+        struct Dentry bootpart = {.name = "disk1"};
+        mnt.inode->i_op->lookup(mnt.inode, &bootpart, 0);
+        load_kernel_config(bootpart.inode);
 
         init_network();
 
