@@ -243,7 +243,7 @@ void run_program(const char *cmd) {
                 ioctl(0, TTY_SPGRP, &new_process_pgid);
 
                 int code;
-                const int returned_pid = wait(&code);
+                const int returned_pid = wait(&code); //waitpid?
 
                 printf("\nChild process %i exited with code: %i\n", returned_pid, (char) code);
 

@@ -22,11 +22,13 @@ static char *read_html(const char *filename) {
         fstat(fd, &st);
         char *buffer = malloc(st.st_size + 1);
         if (!buffer) {
+                close(fd);
                 return nullptr;
         }
         memset(buffer, 0, st.st_size + 1);
         if (read(fd, buffer, st.st_size) <= 0) {
                 free(buffer);
+                close(fd);
                 return nullptr;
         }
 
@@ -152,6 +154,13 @@ int main(int argc, char *argv[]) {
                         continue;
                 }
 
+                printf("Connection request: %i.%i.%i.%i:%i\n",
+                       (int) destination.sa_data[2],
+                       (int) destination.sa_data[3],
+                       (int) destination.sa_data[4],
+                       (int) destination.sa_data[5],
+                       (int) ((destination.sa_data[0] << 8) | destination.sa_data[1])
+                );
                 const int rc = (intptr_t) manage_connection((void *) (intptr_t) destfd);
                 printf("Connection closed, rc: %i\n", rc);
                 close(sockfd);
