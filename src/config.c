@@ -15,7 +15,7 @@ static runtime_config_t kconf_mutable = {
                 },
 
                 .vga_display = {
-                        .enabled = false
+                        .enabled = true
                 },
 
                 .ps2_keyboard = {
