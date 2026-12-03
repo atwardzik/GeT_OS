@@ -14,7 +14,11 @@ AS := arm-none-eabi-as
 LINKER := arm-none-eabi-gcc
 OBJCOPY := arm-none-eabi-objcopy
 
-CC_ARGS = -Ilibc -Wall -Wextra -Wpedantic -Werror -Wno-unused-variable -Wno-unused-parameter -Wno-discarded-qualifiers -Wno-missing-field-initializers -std=c23 -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -ffreestanding -mthumb -fPIC -c -g -O0
+CC_ARGS = -Ilibc -Wall -Wextra -Werror \
+	  -Wno-unused-variable -Wno-unused-parameter \
+	  -Wno-discarded-qualifiers -Wno-missing-field-initializers \
+	  -Wno-unused-but-set-variable -Wno-sign-compare \
+	  -std=c23 -mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -ffreestanding -mthumb -fPIC -c -g -O0
 CXX_ARGS = -Wall -Wextra -Wpedantic -Werror -Wno-unused-variable -std=c++23 -c -O0
 AS_ARGS = --warn --fatal-warnings -mcpu=cortex-m33 -mthumb -g
 LINK_ARGS = -L. -Wl,-rpath,. -Wl,--dynamic-linker=/get_os/custom/ld.so -Wl,--gc-sections -ffreestanding -nostartfiles -mthumb -mcpu=cortex-m33 -pie
@@ -65,10 +69,14 @@ SERVER_SRCS := $(SRCDIR)/server.c
 SERVER_OBJS := $(SERVER_SRCS:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
 SERVER := $(BINDIR)/server
 
+ASM_SRCS := $(SRCDIR)/asm.c
+ASM_OBJS := $(ASM_SRCS:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
+ASM := $(BINDIR)/asm
+
 CRT0 := $(OBJDIR)/crt0.o
 
 ### Executables' rules
-all: liblibc.so $(CRT0) dirs $(GSH) $(MKDIR) $(TOUCH) $(CAT) $(LS) $(MODBUS) $(SERVER)
+all: liblibc.so $(CRT0) dirs $(GSH) $(MKDIR) $(TOUCH) $(CAT) $(LS) $(MODBUS) $(SERVER) $(ASM)
 
 
 # Link
@@ -92,6 +100,9 @@ $(MODBUS): $(MODBUS_OBJS) $(CRT0) liblibc.so | dirs
 
 $(SERVER): $(SERVER_OBJS) $(CRT0) liblibc.so | dirs
 	$(LINKER) $(LINK_ARGS) $(SERVER_OBJS) $(CRT0) -llibc -o $@
+
+$(ASM): $(ASM_OBJS) $(CRT0) liblibc.so | dirs
+	$(LINKER) $(LINK_ARGS) $(ASM_OBJS) $(CRT0) -llibc -o $@
 
 
 # Generate object files from C and assembly sources

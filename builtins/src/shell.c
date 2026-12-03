@@ -20,6 +20,8 @@ void echo(void);
 
 void rawecho(void);
 
+void rawrun(void);
+
 static void sig_handler(int signum) {
         if (signum == SIGINT || signum == SIGTERM) {
                 return;
@@ -53,6 +55,7 @@ int main(void) {
                                 "\t(m)orcik - prints a colorful message\n"
                                 "\t  (e)cho - writes to specified file (type echo --h to get more info)\n"
                                 "\t rawecho - writes raw hex bytes to specified file NOT SAFE\n"
+                                "\t      rr - runs raw executable from file by copying bytes"
                                 "\t           DO NOT TRY TO PASS NON-HEX BYTES!!!\n"
                                 "\t      cd - change current directory\n"
                                 "\t     pwd - print working directory\n\n"
@@ -78,6 +81,9 @@ int main(void) {
                 }
                 else if (strcmp(cmd, "rawecho") == 0) {
                         rawecho();
+                }
+                else if (strcmp(cmd, "rr") == 0) {
+                        rawrun();
                 }
                 else if (strcmp(cmd, "cd") == 0) {
                         const char *path = strtok(nullptr, " ");
@@ -249,6 +255,43 @@ void run_program(const char *cmd) {
 
                 ioctl(0, TTY_SPGRP, &shell_pid);
         }
+}
+
+void rawrun(void) {
+        char *prog = strtok(nullptr, " \t");
+
+        const int fd = open(prog, O_BINARY, 0);
+        if (fd <= 0) {
+                return;
+        }
+
+        const int len = lseek(fd, 0, SEEK_END);
+        lseek(fd, 0, SEEK_SET);
+
+        void (*buf)(void) = malloc(len);
+        if (!buf) {
+                dprintf(2, "Not enough memory.");
+                return;
+        }
+
+        read(fd, buf, len);
+        close(fd);
+
+        char *const params[] = {prog, nullptr};
+        const pid_t pid = spawnp(buf, nullptr, nullptr, params, nullptr);
+
+        pid_t shell_pid = getpgid(0);
+        pid_t new_process_pgid = shell_pid + 1;
+        setpgid(pid, new_process_pgid);
+        ioctl(0, TTY_SPGRP, &new_process_pgid);
+
+        int code;
+        const int returned_pid = wait(&code); //waitpid?
+        waitpid(pid, &code, 0);
+
+        printf("\nChild process %i exited with code: %i\n", returned_pid, (char) code);
+
+        ioctl(0, TTY_SPGRP, &shell_pid);
 }
 
 void perform_kill(void) {
