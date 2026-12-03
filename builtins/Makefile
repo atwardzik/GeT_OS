@@ -69,14 +69,14 @@ SERVER_SRCS := $(SRCDIR)/server.c
 SERVER_OBJS := $(SERVER_SRCS:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
 SERVER := $(BINDIR)/server
 
-ASM_SRCS := $(SRCDIR)/asm.c
-ASM_OBJS := $(ASM_SRCS:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
-ASM := $(BINDIR)/asm
+GAS_SRCS := $(SRCDIR)/as.c
+GAS_OBJS := $(GAS_SRCS:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
+GAS := $(BINDIR)/as
 
 CRT0 := $(OBJDIR)/crt0.o
 
 ### Executables' rules
-all: liblibc.so $(CRT0) dirs $(GSH) $(MKDIR) $(TOUCH) $(CAT) $(LS) $(MODBUS) $(SERVER) $(ASM)
+all: liblibc.so $(CRT0) dirs $(GSH) $(MKDIR) $(TOUCH) $(CAT) $(LS) $(MODBUS) $(SERVER) $(GAS)
 
 
 # Link
@@ -101,8 +101,8 @@ $(MODBUS): $(MODBUS_OBJS) $(CRT0) liblibc.so | dirs
 $(SERVER): $(SERVER_OBJS) $(CRT0) liblibc.so | dirs
 	$(LINKER) $(LINK_ARGS) $(SERVER_OBJS) $(CRT0) -llibc -o $@
 
-$(ASM): $(ASM_OBJS) $(CRT0) liblibc.so | dirs
-	$(LINKER) $(LINK_ARGS) $(ASM_OBJS) $(CRT0) -llibc -o $@
+$(GAS): $(GAS_OBJS) $(CRT0) liblibc.so | dirs
+	$(LINKER) $(LINK_ARGS) $(GAS_OBJS) $(CRT0) -llibc -o $@
 
 
 # Generate object files from C and assembly sources
