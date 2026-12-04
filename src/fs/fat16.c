@@ -417,8 +417,9 @@ static int FAT16_close(struct File *file) {
                 kfree(file->f_inode);
         }
 
-        file->f_inode = nullptr;
+        memset(file, 0, sizeof(*file));
         kfree(file);
+        file = nullptr;
 }
 
 static ssize_t FAT16_readdir(struct VFS_Inode *inode, struct File *file, void *buf, const size_t count) {
@@ -888,11 +889,11 @@ int FAT16_encode_entry_name(const char *name, struct FAT16_DirectoryEntry *entry
         memset(entry, 0x20, 11); // all names in FAT16 are 8+3, for shorter names remaining characters are 0x20
 
         const char *dot = strchr(tmp_str, '.');
-        const size_t filename_len = dot ? dot - tmp_str : 0;
+        const size_t filename_len = dot ? dot - tmp_str : strlen(name);
         const size_t write_filename_len = filename_len > 8 ? 8 : filename_len;
         memcpy(entry->filename, tmp_str, write_filename_len);
 
-        const size_t extension_len = dot ? strlen(dot + 1) : 0;
+        const size_t extension_len = dot ? strlen(dot + 1): 0;
         memcpy(entry->extension, dot + 1, extension_len);
 
         kfree(tmp_str);
