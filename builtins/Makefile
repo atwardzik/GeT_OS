@@ -49,6 +49,10 @@ LS_SRCS := $(SRCDIR)/ls.c
 LS_OBJS := $(LS_SRCS:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
 LS := $(BINDIR)/ls
 
+RM_SRCS := $(SRCDIR)/rm.c
+RM_OBJS := $(RM_SRCS:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
+RM := $(BINDIR)/rm
+
 MKDIR_SRCS := $(SRCDIR)/mkdir.c
 MKDIR_OBJS := $(MKDIR_SRCS:$(SRCDIR)/%.c=$(OBJDIR)/%.o)
 MKDIR := $(BINDIR)/mkdir
@@ -76,12 +80,15 @@ GAS := $(BINDIR)/as
 CRT0 := $(OBJDIR)/crt0.o
 
 ### Executables' rules
-all: liblibc.so $(CRT0) dirs $(GSH) $(MKDIR) $(TOUCH) $(CAT) $(LS) $(MODBUS) $(SERVER) $(GAS)
+all: liblibc.so $(CRT0) dirs $(GSH) $(MKDIR) $(TOUCH) $(RM) $(CAT) $(LS) $(MODBUS) $(SERVER) $(GAS)
 
 
 # Link
 $(LS): $(LS_OBJS) $(CRT0) | dirs
 	$(LINKER) $(LINK_ARGS) $(LS_OBJS) $(CRT0) -llibc -o $@
+
+$(RM): $(RM_OBJS) $(CRT0) | dirs
+	$(LINKER) $(LINK_ARGS) $(RM_OBJS) $(CRT0) -llibc -o $@
 
 $(GSH): $(GSH_OBJS) $(CRT0) liblibc.so | dirs
 	$(LINKER) $(LINK_ARGS) $(GSH_OBJS) $(CRT0) -llibc -o $@

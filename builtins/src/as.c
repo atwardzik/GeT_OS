@@ -795,8 +795,20 @@ int main(int argc, char *argv[]) {
                 dprintf(2, "Not enough parameters supplied.\n\tUsage: %s [file]", argv[0]);
                 return -1;
         }
+        int o;
+        const char *out_filename = "a.out";
+        while ((o = getopt(argc, argv, "o:")) != -1) {
+                switch (o) {
+                        case 'o':
+                                out_filename = optargs;
+                                break;
+                        default:
+                                dprintf(2, "as: unknown option %c\n", (char) o);
+                                return -1;
+                }
+        }
 
-        int fd_src = open(argv[1], O_RDONLY, 0);
+        int fd_src = open(argv[argc - 1], O_RDONLY, 0);
         if (fd_src < 0) {
                 dprintf(2, "No such file: %s", argv[1]);
                 return -1;
@@ -812,7 +824,7 @@ int main(int argc, char *argv[]) {
                 if (c[0] == '\n') {
                         line[i] = 0;
                         if (strlen(line)) {
-                                int rc = assemble_line(line, argv[1], j, 0, 1);
+                                int rc = assemble_line(line, argv[argc - 1], j, 0, 1);
                                 if (rc) {
                                         error = true;
                                 }
@@ -835,9 +847,9 @@ int main(int argc, char *argv[]) {
 
         lseek(fd_src, 0, SEEK_SET);
 
-        int fd_dst = open("asm.out", O_CREAT | O_WRONLY, 0644);
+        int fd_dst = open(out_filename, O_CREAT | O_WRONLY, 0644);
         if (fd_dst < 0) {
-                dprintf(2, "Unexpected error when creating output file.");
+                dprintf(2, "as: unexpected error when creating output file.\n");
                 close(fd_src);
                 return -1;
         }
@@ -849,7 +861,7 @@ int main(int argc, char *argv[]) {
                         if (strlen(line)) {
                                 char linecpy[80] = {};
                                 strcpy(linecpy, line);
-                                assemble_line(line, argv[1], j, 1, fd_dst);
+                                assemble_line(line, argv[argc - 1], j, 1, fd_dst);
                                 printf("    %s\n", linecpy);
                         }
 

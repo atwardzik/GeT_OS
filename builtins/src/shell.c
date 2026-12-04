@@ -286,12 +286,12 @@ void rawrun(void) {
         ioctl(0, TTY_SPGRP, &new_process_pgid);
 
         int code;
-        const int returned_pid = wait(&code); //waitpid?
         waitpid(pid, &code, 0);
 
-        printf("\nChild process %i exited with code: %i\n", returned_pid, (char) code);
+        printf("\nChild process %i exited with code: %i\n", pid, (char) code);
 
         ioctl(0, TTY_SPGRP, &shell_pid);
+        free(buf);
 }
 
 void perform_kill(void) {
