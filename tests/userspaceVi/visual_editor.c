@@ -141,15 +141,14 @@ static void reprint_screen(struct VisualEditor *editor) {
 
 static void visual_editor_scroll_dir_up(struct VisualEditor *editor, const unsigned int count) {
         screen_scroll_dir_up(count);
-        const int top_line_index = editor->top_line_number - 1;
         editor->top_line_number += count;
 
-        const int bottom_index = editor->cursor.row;
+        const int bottom_line = editor->cursor.row + 1 - count;
         for (int j = 0; j < count; ++j) {
-                const int line_screen_index = bottom_index + j;
+                const int line_screen_index = bottom_line + j;
                 screen_move_absolute(line_screen_index, 1);
 
-                const int line_index = top_line_index + bottom_index + j;
+                const int line_index = editor->top_line_number - 1 + bottom_line - 1 + j;
                 print_line(editor, &editor->lines[line_index], false);
         }
 }
@@ -483,16 +482,30 @@ static struct Cursor visual_editor_get_move_page_dn(const struct VisualEditor *e
 }
 
 static struct Cursor visual_editor_get_move_half_page_up(const struct VisualEditor *editor) {
-        struct Cursor cursor = editor->cursor;
+        struct Cursor *cursor = &editor->cursor;
 
         int i = editor->screen_size / 2;
-        while (!cursor_can_move_up(editor, &cursor, i)) {
+        while (!cursor_can_move_up(editor, cursor, i)) {
                 i /= 2;
         }
 
-        cursor.row -= i;
+        const int dif = i - cursor->row + 1;
+        if (dif > 0) {
+                cursor->row = 1;
+                visual_editor_scroll_dir_dn(editor, dif);
+        }
+        else {
+                cursor->row -= i;
+        }
 
-        return cursor;
+        struct Line line = {};
+        get_line(editor, editor->top_line_number + cursor->row - 1, &line);
+        const size_t line_len = strlen(line.line);
+        if (cursor->col > line_len) {
+                cursor->col = line_len > 1 ? line_len - 1 : 1;
+        }
+
+        return *cursor;
 }
 
 static struct Cursor visual_editor_get_move_page_up(const struct VisualEditor *editor) {
