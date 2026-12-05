@@ -16,6 +16,7 @@ static struct VisualEditor *create_visual_editor(const unsigned int lines_max, c
         if (!editor) {
                 return nullptr;
         }
+        memset(editor, 0, sizeof(*editor));
 
         const int fd = open(filename, O_RDWR, 0);
         if (fd < 0) {
@@ -25,24 +26,12 @@ static struct VisualEditor *create_visual_editor(const unsigned int lines_max, c
                 return nullptr;
         }
 
-        struct FileEditor *file_editor = create_file_editor(fd);
-        if (!file_editor) {
-                free(editor);
-                return nullptr;
-        }
+        size_t lines_cap = 0;
+        read_file(fd, &editor->lines, &editor->lines_count, &lines_cap);
 
-        editor->lines = malloc(sizeof(struct Line) * lines_max);
-        if (!editor->lines) {
-                free(file_editor);
-                free(editor);
-                return nullptr;
-        }
-        get_file_lines(file_editor, 1, lines_max, &editor->lines[0]);
-
-        editor->lines_size = lines_max;
+        editor->screen_size = lines_max;
         editor->top_line_number = 1;
         editor->cmd_line = nullptr;
-        editor->file_editor = file_editor;
         editor->current_mode = NORMAL;
         editor->filename = filename;
         editor->cursor.row = 1;
@@ -57,13 +46,12 @@ static void free_visual_editor(struct VisualEditor **editor) {
         }
 
         if ((*editor)->lines) {
-                for (int i = 0; i < (*editor)->lines_size; ++i) {
+                for (int i = 0; i < (*editor)->screen_size; ++i) {
                         free((*editor)->lines[i].line);
                 }
         }
         free((*editor)->lines);
         free((*editor)->cmd_line);
-        free_file_editor(&(*editor)->file_editor);
 
         free(*editor);
 }
@@ -80,28 +68,13 @@ static const struct Line *visual_editor_get_screen_line(
 }
 
 static int get_line(const struct VisualEditor *editor, const unsigned int line_number, struct Line *line) {
-        if (line_number >= editor->top_line_number && line_number < editor->top_line_number + editor->lines_size) {
-                const struct Line *screen_line = visual_editor_get_screen_line(editor, line_number);
-                if (!screen_line || !screen_line->line) {
-                        goto fetch_from_file;
-                }
-
-                char *line_str = malloc(screen_line->linecap);
-                if (!line_str) {
-                        return 0;
-                }
-                memcpy(line_str, screen_line->line, screen_line->linecap);
-
-                line->line_number = screen_line->line_number;
-                line->edited = screen_line->edited;
-                line->linecap = screen_line->linecap;
-                line->line = line_str;
-
-                return 0;
+        if (line_number > editor->lines_count) {
+                return -1;
         }
 
-fetch_from_file:
-        return get_file_line(editor->file_editor, line_number, line);
+        *line = editor->lines[line_number - 1];
+
+        return 0;
 }
 
 static int determine_column_offset(unsigned int line_number) {
@@ -155,9 +128,10 @@ static void print_line(struct VisualEditor *editor, const struct Line *line, con
 static void reprint_screen(struct VisualEditor *editor) {
         screen_move_home();
 
-        int i = 0;
-        for (i = 0; i < editor->lines_size - 1; ++i) {
+        int i = editor->top_line_number - 1;
+        while (i < editor->top_line_number + editor->screen_size - 2 && i < editor->lines_count) {
                 print_line(editor, &editor->lines[i], true);
+                i += 1;
         }
         print_line(editor, &editor->lines[i], false);
 
@@ -166,73 +140,34 @@ static void reprint_screen(struct VisualEditor *editor) {
 
 
 static void visual_editor_scroll_dir_up(struct VisualEditor *editor, const unsigned int count) {
-        for (int i = 0; i < count; ++i) {
-                save_line(editor->file_editor, &editor->lines[i]);
-                free(editor->lines[i].line);
-        }
-
-        unsigned int i = 0;
-        while (i <= editor->cursor.row) {
-                const unsigned int prev_index = i + count;
-                if (prev_index > editor->lines_size - 1) {
-                        break;
-                }
-
-                editor->lines[i] = editor->lines[prev_index];
-                i += 1;
-        }
+        screen_scroll_dir_up(count);
+        const int top_line_index = editor->top_line_number - 1;
         editor->top_line_number += count;
 
-        screen_scroll_dir_up(count);
-
-        struct Cursor cursor = editor->cursor;
-        int line_screen_index = cursor.row - editor->top_line_number;
-        get_file_lines(editor->file_editor, editor->cursor.row, count, &editor->lines[line_screen_index]);
-
+        const int bottom_index = editor->cursor.row;
         for (int j = 0; j < count; ++j) {
-                line_screen_index = cursor.row - editor->top_line_number;
-                screen_move_absolute(line_screen_index + 1, 1);
-                print_line(editor, &editor->lines[line_screen_index], false);
-                cursor.row += 1;
+                const int line_screen_index = bottom_index + j;
+                screen_move_absolute(line_screen_index, 1);
+
+                const int line_index = top_line_index + bottom_index + j;
+                print_line(editor, &editor->lines[line_index], false);
         }
 }
 
 static void visual_editor_scroll_dir_dn(struct VisualEditor *editor, const unsigned int count) {
-        for (int i = 0; i < count; ++i) {
-                save_line(editor->file_editor, &editor->lines[editor->lines_size - 1 - i]);
-                free(editor->lines[editor->lines_size - 1 - i].line);
-        }
-
-        const int current_screen_index = editor->cursor.row - editor->top_line_number;
-        int i = editor->lines_size - 1;
-
-        while (i >= current_screen_index && i >= 0) {
-                const int prev_index = i - count;
-                if (prev_index <= current_screen_index) {
-                        editor->lines[i].line = nullptr;
-                }
-                else {
-                        editor->lines[i] = editor->lines[prev_index];
-                }
-
-                i -= 1;
-        }
-        editor->top_line_number -= count;
-
         screen_scroll_dir_dn(count);
-
-        get_file_lines(editor->file_editor, editor->cursor.row - count + 1, count, &editor->lines[0]);
+        editor->top_line_number -= count;
 
         for (int j = 0; j < count; ++j) {
                 screen_move_absolute(j + 1, 1);
-                print_line(editor, &editor->lines[j], false);
+                print_line(editor, &editor->lines[editor->top_line_number - 1 + j], false);
         }
 }
 
 static bool cursor_can_move_dn(
         const struct VisualEditor *editor, const struct Cursor *cursor, const unsigned int count
 ) {
-        if (check_line_exists(editor->file_editor, cursor->row + count)) {
+        if (editor->top_line_number + editor->cursor.row - 1 + count <= editor->lines_count) {
                 return true;
         }
 
@@ -242,7 +177,7 @@ static bool cursor_can_move_dn(
 static bool cursor_can_move_up(
         const struct VisualEditor *editor, const struct Cursor *cursor, const unsigned int count
 ) {
-        if ((int) cursor->row - (int) count > 0) {
+        if (editor->top_line_number + cursor->row - 1 > count) {
                 return true;
         }
 
@@ -250,41 +185,49 @@ static bool cursor_can_move_up(
 }
 
 static struct Cursor visual_editor_get_move_dn(const struct VisualEditor *editor) {
-        struct Cursor cursor = editor->cursor;
-        if (!cursor_can_move_dn(editor, &cursor, 1)) {
+        struct Cursor *cursor = &editor->cursor;
+        if (!cursor_can_move_dn(editor, cursor, 1)) {
                 return editor->cursor;
         }
 
-        cursor.row += 1;
+        if (cursor->row == editor->screen_size) {
+                visual_editor_scroll_dir_up(editor, 1);
+        }
+        else {
+                cursor->row += 1;
+        }
 
         struct Line line = {};
-        get_line(editor, cursor.row, &line);
+        get_line(editor, editor->top_line_number + cursor->row - 1, &line);
         const size_t line_len = strlen(line.line);
-        if (cursor.col > line_len) {
-                cursor.col = line_len > 1 ? line_len - 1 : 1;
+        if (cursor->col > line_len) {
+                cursor->col = line_len > 1 ? line_len - 1 : 1;
         }
-        free(line.line);
 
-        return cursor;
+        return *cursor;
 }
 
 static struct Cursor visual_editor_get_move_up(const struct VisualEditor *editor) {
-        struct Cursor cursor = editor->cursor;
-        if (!cursor_can_move_up(editor, &cursor, 1)) {
+        struct Cursor *cursor = &editor->cursor;
+        if (!cursor_can_move_up(editor, cursor, 1)) {
                 return editor->cursor;
         }
 
-        cursor.row -= 1;
+        if (cursor->row == 1) {
+                visual_editor_scroll_dir_dn(editor, 1);
+        }
+        else {
+                cursor->row -= 1;
+        }
 
         struct Line line = {};
-        get_line(editor, cursor.row, &line);
+        get_line(editor, cursor->row, &line);
         const size_t line_len = strlen(line.line);
-        if (cursor.col > line_len) {
-                cursor.col = line_len > 1 ? line_len - 1 : 1;
+        if (cursor->col > line_len) {
+                cursor->col = line_len > 1 ? line_len - 1 : 1;
         }
-        free(line.line);
 
-        return cursor;
+        return *cursor;
 }
 
 
@@ -342,7 +285,7 @@ static struct Cursor visual_editor_get_move_home(const struct VisualEditor *edit
 static struct Cursor visual_editor_get_move_middle(const struct VisualEditor *editor) {
         struct Cursor cursor = editor->cursor;
 
-        cursor.row = editor->top_line_number + editor->lines_size / 2;
+        cursor.row = editor->top_line_number + editor->screen_size / 2;
         cursor.col = 1;
 
         return cursor;
@@ -351,7 +294,7 @@ static struct Cursor visual_editor_get_move_middle(const struct VisualEditor *ed
 static struct Cursor visual_editor_get_move_end(const struct VisualEditor *editor) {
         struct Cursor cursor = editor->cursor;
 
-        cursor.row = editor->top_line_number + editor->lines_size - 1;
+        cursor.row = editor->top_line_number + editor->screen_size - 1;
         cursor.col = 1;
 
         return cursor;
@@ -499,22 +442,37 @@ static struct Cursor visual_editor_get_move_previous_word(const struct VisualEdi
 }
 
 static struct Cursor visual_editor_get_move_half_page_dn(const struct VisualEditor *editor) {
-        struct Cursor cursor = editor->cursor;
+        struct Cursor *cursor = &editor->cursor;
 
-        int i = editor->lines_size / 2;
-        while (!cursor_can_move_dn(editor, &cursor, i)) {
+        int i = editor->screen_size / 2;
+        while (!cursor_can_move_dn(editor, cursor, i)) {
                 i /= 2;
         }
 
-        cursor.row += i;
 
-        return cursor;
+        const int dif = (int) cursor->row + i - (int) editor->screen_size;
+        if (dif > 0) {
+                cursor->row = editor->screen_size;
+                visual_editor_scroll_dir_up(editor, dif);
+        }
+        else {
+                cursor->row += i;
+        }
+
+        struct Line line = {};
+        get_line(editor, editor->top_line_number + cursor->row - 1, &line);
+        const size_t line_len = strlen(line.line);
+        if (cursor->col > line_len) {
+                cursor->col = line_len > 1 ? line_len - 1 : 1;
+        }
+
+        return *cursor;
 }
 
 static struct Cursor visual_editor_get_move_page_dn(const struct VisualEditor *editor) {
         struct Cursor cursor = editor->cursor;
 
-        int i = editor->lines_size;
+        int i = editor->screen_size;
         while (!cursor_can_move_dn(editor, &cursor, i)) {
                 i /= 2;
         }
@@ -527,7 +485,7 @@ static struct Cursor visual_editor_get_move_page_dn(const struct VisualEditor *e
 static struct Cursor visual_editor_get_move_half_page_up(const struct VisualEditor *editor) {
         struct Cursor cursor = editor->cursor;
 
-        int i = editor->lines_size / 2;
+        int i = editor->screen_size / 2;
         while (!cursor_can_move_up(editor, &cursor, i)) {
                 i /= 2;
         }
@@ -540,7 +498,7 @@ static struct Cursor visual_editor_get_move_half_page_up(const struct VisualEdit
 static struct Cursor visual_editor_get_move_page_up(const struct VisualEditor *editor) {
         struct Cursor cursor = editor->cursor;
 
-        int i = editor->lines_size;
+        int i = editor->screen_size;
         while (!cursor_can_move_up(editor, &cursor, i)) {
                 i /= 2;
         }
@@ -621,7 +579,7 @@ int run_editor(int argc, char **argv) {
                 return 1;
         }
 
-        pid_t pgid = 1; //should this be done by the shell?
+        pid_t pgid = 3; //should this be done by the shell?
         setpgid(0, pgid);
         ioctl(0, TTY_SPGRP, &pgid);
 
@@ -642,6 +600,7 @@ int run_editor(int argc, char **argv) {
         visual_editor_get_move_home(editor);
         screen_move_absolute(1, 1 + line_number_field_length);
         printf("\x1b[1 q");
+        editor->current_line = 1;
 
         bool echo = false, canonical = false;
         ioctl(0, TTY_ECHO, &echo);
@@ -674,30 +633,33 @@ int run_editor(int argc, char **argv) {
                 else if (editor->current_mode == NORMAL) {
                         for (int i = 0; i < sizeof(movements) / sizeof(movements[0]); ++i) {
                                 if (c == movements[i].letter) {
-                                        cursor_new = movements[i].fn(editor); break;
+                                        cursor_new = movements[i].fn(editor);
+                                        break;
                                 }
                         }
                 }
 
-                int next_line_index = cursor_new.row - editor->top_line_number;
-                while (next_line_index < 0 || next_line_index >= editor->lines_size) {
+#if 0
+                const int next_line_index = cursor_new.row - editor->top_line_number;
+                if (next_line_index < 0 || next_line_index >= editor->screen_size) {
                         if (next_line_index < 0) {
                                 editor->cursor.row = editor->top_line_number - 1;
                                 const int lines_to_scroll = abs(cursor_new.row - (editor->cursor.row + 1));
                                 visual_editor_scroll_dir_dn(editor, lines_to_scroll);
                         }
                         else {
-                                editor->cursor.row = editor->top_line_number + editor->lines_size;
-                                const int lines_to_scroll = cursor_new.row - (editor->cursor.row - 1);
+                                editor->cursor.row = editor->top_line_number + editor->screen_size - 1;
+                                const int lines_to_scroll = cursor_new.row - editor->cursor.row;
                                 visual_editor_scroll_dir_up(editor, lines_to_scroll);
                         }
-                        next_line_index = cursor_new.row - editor->top_line_number;
                 }
-
-                editor->cursor = cursor_new;
+                else {
+                        editor->cursor = cursor_new;
+                }
+#endif
 
                 reprint_status_bar(editor);
-                screen_move_absolute(editor->cursor.row - editor->top_line_number + 1,
+                screen_move_absolute(editor->cursor.row,
                                      editor->cursor.col + line_number_field_length);
         }
 

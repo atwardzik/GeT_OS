@@ -15,12 +15,13 @@ struct Cursor {
 
 struct VisualEditor {
         const char *filename;
-        struct FileEditor *file_editor;
 
         unsigned int top_line_number;
 
         struct Line *lines;
-        unsigned int lines_size;
+        unsigned int lines_count;
+        unsigned int screen_size;
+        unsigned int current_line;
 
         enum Mode current_mode;
 

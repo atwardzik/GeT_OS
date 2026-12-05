@@ -11,8 +11,6 @@ struct Line {
         char *line;
         unsigned int linecap;
         unsigned int line_number;
-
-        bool edited;
 };
 
 enum Mode {
