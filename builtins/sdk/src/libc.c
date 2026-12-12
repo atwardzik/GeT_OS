@@ -1,1 +1,1 @@
-../src/kstdlib/libc.c
+../../../src/kstdlib/libc.c
