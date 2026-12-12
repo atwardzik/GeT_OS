@@ -873,6 +873,7 @@ int main(int argc, char *argv[]) {
 
                 i += 1;
         }
+        free(labels);
         close(fd_src);
         close(fd_dst);
         return 0;

@@ -3,6 +3,7 @@ cmake-build-debug/
 cmake-build-*/
 build/
 bin/
+obj/
 .cache/
 .DS_Store
 *.o

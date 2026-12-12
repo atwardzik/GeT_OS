@@ -1,0 +1,17 @@
+*self_spec:
++ %<march=* -mcpu=cortex-m33 -mfloat-abi=soft -mthumb -fPIC -ffreestanding
+
+*cc1:
++ %{!std=*:-std=c23} -isystem %R/libc
+
+*link:
++ -L%R -rpath . --dynamic-linker=/get_os/custom/ld.so --gc-sections %{!shared:-pie}
+
+*startfile:
+%{!shared:%R/crt0.o}
+
+*endfile:
+%{!shared:}
+
+*lib:
+%{!shared:-llibc}
