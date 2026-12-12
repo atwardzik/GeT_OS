@@ -354,6 +354,9 @@ static struct ProcessPage *load_pages_to_ram(const void *fbytes) {
                         }
                 }
 
+                if (phdr->p_filesz < phdr->p_memsz) {
+                        memset(buffer + index, 0, phdr->p_memsz); // zero out remaining bytes, e.g. .bss section
+                }
                 memcpy(buffer + index, fbytes + phdr->p_offset, phdr->p_filesz);
         }
 
