@@ -28,4 +28,6 @@ add_executable(server src/server.c)
 
 add_executable(as src/as.c)
 
-add_executable(emc src/emc.c)
+add_executable(emcfl src/emcfl.c)
+
+add_executable(emcrcv src/emcrcv.c)
