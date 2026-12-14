@@ -118,9 +118,18 @@ static int create_file_descriptor(struct VFS_Inode *inode, int flags) {
         struct File *file = kmalloc(sizeof(*file));
         file->f_op = inode->i_fop;
         file->f_inode = inode;
-        file->f_pos = 0;
         file->f_owner = current_process->pid;
         file->f_flags = flags;
+        if (flags & O_APPEND) {
+                file->f_pos = file->f_inode->i_size;
+        }
+        else {
+                file->f_pos = 0;
+        }
+
+        if (flags & O_TRUNC) {
+                file->f_inode->i_size = 0;
+        }
 
         return populate_file(current_process, file);
 }

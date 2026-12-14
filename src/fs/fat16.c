@@ -636,9 +636,7 @@ update:
         inode->vfs_inode.i_size = end_offset > inode->vfs_inode.i_size
                                           ? file_offset + total_written_bytes
                                           : inode->vfs_inode.i_size;
-        dentry->file_size = end_offset > dentry->file_size
-                                    ? file_offset + total_written_bytes
-                                    : dentry->file_size;
+        dentry->file_size = inode->vfs_inode.i_size;
         write_consecutive_sectors(parent,
                                   parent->absolute_first_sector, //fixme: only valid for rootdir!
                                   dentries.dentries,
@@ -893,7 +891,7 @@ int FAT16_encode_entry_name(const char *name, struct FAT16_DirectoryEntry *entry
         const size_t write_filename_len = filename_len > 8 ? 8 : filename_len;
         memcpy(entry->filename, tmp_str, write_filename_len);
 
-        const size_t extension_len = dot ? strlen(dot + 1): 0;
+        const size_t extension_len = dot ? strlen(dot + 1) : 0;
         memcpy(entry->extension, dot + 1, extension_len);
 
         kfree(tmp_str);
