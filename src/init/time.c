@@ -38,14 +38,19 @@ void set_current_time(void) {
 
         uint8_t buffer1[56];
         uint8_t buffer2[56];
+        uint32_t timestamp1 = 0;
+        uint32_t timestamp2 = 0;
         int i = 0;
 retry:
+        if (i >= 10) {
+                timestamp1 = NTP_UNIX_EPOCH_DIFF;
+                goto finish;
+        }
         buffer1[0] = 0x23;
         buffer2[0] = 0x23;
 
         write(sockfd, buffer1, 48);
         read(sockfd, buffer1, sizeof(buffer1));
-        uint32_t timestamp1 = 0;
         for (int i = 0; i < 4; ++i) {
                 timestamp1 = (timestamp1 << 8) | buffer1[48 + i];
         }
@@ -54,7 +59,6 @@ retry:
 
         write(sockfd, buffer2, 48);
         read(sockfd, buffer2, sizeof(buffer2));
-        uint32_t timestamp2 = 0;
         for (int i = 0; i < 4; ++i) {
                 timestamp2 = (timestamp2 << 8) | buffer2[48 + i];
         }
@@ -64,11 +68,9 @@ retry:
                 if (i < 10) {
                         goto retry;
                 }
-                if (i >= 10) {
-                        timestamp1 = NTP_UNIX_EPOCH_DIFF;
-                }
         }
 
+finish:
         unix_time = timestamp1 - NTP_UNIX_EPOCH_DIFF;
         stime(&unix_time);
 
