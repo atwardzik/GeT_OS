@@ -818,7 +818,6 @@ void sys_kill(const pid_t pid, int sig) {
                         if (file->f_op->close) {
                                 file->f_op->close(file);
                         }
-                        kfree(file);
                 }
         }
 
