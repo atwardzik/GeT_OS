@@ -14,6 +14,7 @@
 .equ UART_CR, 0x30
 .equ UART_IFLS, 0x34
 .equ UART_IMSC, 0x38
+.equ PLL_PRIM, 0x0c
 
 .equ eol, 0x00
 .equ endl, 0x0A
@@ -33,13 +34,27 @@ uart_init:
         // 1) Set baudrate; values calculated according to datasheet for 115200
         ldr     r1, UART0_BASE
 
+        //===========================================================
         // clk_peri / (16 * desired_baud) = IBRD.m
         // FBRD = int((m*64) + 0.5)
-        movs    r0, #81
-        str     r0, [r1, UART_IBRD]
+        //===========================================================
+        ldr     r2, PLL_SYS_BASE
+        ldr     r2, [r2, PLL_PRIM]
+        lsrs    r2, r2, #16
+        ands    r0, r2, #7
 
-        movs    r0, #24
-        str     r0, [r1, UART_FBRD]
+        // ==== TEMPORARY SOLUTION, FIXME: add better clock determination
+        cmp     r0, #5
+        ittee   eq
+        moveq   r2, #81         // postdiv1 = 5 => 150MHz
+        moveq   r3, #24
+        movne   r2, #67         // postdiv1 = 6 => 125MHz
+        movne   r3, #52
+        // ==== END OF TEMPORARY SOLUTION
+
+        str     r2, [r1, UART_IBRD]
+        str     r3, [r1, UART_FBRD]
+        //===========================================================
 
         // 2) Set word length
         movs    r0, #0b01110000         // Bit 6-7 - word length = 8 bit; Bit 5 - fifo enable
@@ -274,9 +289,11 @@ uart_clr_screen:
 #ifdef ARCH_RP2040
 .align 4
 UART0_BASE:     .word 0x40034000
+PLL_SYS_BASE:   .word 0x40028000
 #elifdef ARCH_RP2350
 .align 4
 UART0_BASE:     .word 0x40070000
+PLL_SYS_BASE:   .word 0x40050000
 #endif
 
 PPB_BASE:               .word 0xe0000000
